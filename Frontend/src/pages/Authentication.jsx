@@ -49,7 +49,7 @@ export default function Authentication() {
       // ✅ LOGIN
       if (formSet === 0) {
         await handleLogin(username, password);
-        setMessage("Login successful");
+        return;
       }
 
       // ✅ REGISTER (FIX APPLIED HERE 🔥)
