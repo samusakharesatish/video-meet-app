@@ -73,6 +73,10 @@ export default function VideoMeet() {
       });
 
       socketRef.current.on("user-left", (id) => {
+        if (connectionsRef.current[id]) {
+          connectionsRef.current[id].close();
+          delete connectionsRef.current[id];
+        }
         setVideos((videos) => videos.filter((v) => v.socketId !== id));
       });
 
