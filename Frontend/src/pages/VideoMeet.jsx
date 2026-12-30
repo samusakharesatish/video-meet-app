@@ -9,13 +9,12 @@ const peerConfigConnections = {
   iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
 };
 
-var connections = {};
-
 export default function VideoMeet() {
   const { url: roomId } = useParams();
   const navigate = useNavigate();
   const socketRef = useRef();
   const socketIdRef = useRef();
+  const connectionsRef = useRef({});
 
   const localVideoRef = useRef();
   const previewVideoRef = useRef();
@@ -78,6 +77,7 @@ export default function VideoMeet() {
       });
 
       socketRef.current.on("user-joined", (id, clients) => {
+        const connections = connectionsRef.current;
         clients.forEach((socketListId) => {
           if (connections[socketListId]) return;
 
@@ -139,11 +139,12 @@ export default function VideoMeet() {
   useEffect(() => {
     return () => {
       socketRef.current?.disconnect();
-      connections = {};
+      connectionsRef.current = {};
     };
   }, []);
 
   const gotMessageFromServer = (fromId, message) => {
+    const connections = connectionsRef.current;
     let signal = JSON.parse(message);
 
     if (fromId !== socketIdRef.current) {
@@ -195,8 +196,8 @@ export default function VideoMeet() {
 
       let screenTrack = stream.getTracks()[0];
 
-      for (let id in connections) {
-        let sender = connections[id]
+      for (let id in connectionsRef.current) {
+        let sender = connectionsRef.current[id]
           .getSenders()
           .find((s) => s.track.kind === "video");
 
