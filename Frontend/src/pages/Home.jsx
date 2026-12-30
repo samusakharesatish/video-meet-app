@@ -7,12 +7,17 @@ function HomeComponent() {
   const navigate = useNavigate();
   const [meetingCode, setMeetingCode] = useState("");
 
-  const { addToUserHistory } = useContext(AuthContext);
+  const { addToUserHistory, handleLogout } = useContext(AuthContext);
 
   const handleJoinVideoCall = async () => {
-    if (!meetingCode.trim()) return;
-    await addToUserHistory(meetingCode);
-    navigate(`/${meetingCode}`);
+    const trimmedCode = meetingCode.trim();
+    if (!trimmedCode) return;
+    try {
+      await addToUserHistory(trimmedCode);
+    } catch (err) {
+      console.error("Failed to save meeting history:", err);
+    }
+    navigate(`/${trimmedCode}`);
   };
 
   return (
@@ -38,10 +43,7 @@ function HomeComponent() {
 
           {/* Logout */}
           <button
-            onClick={() => {
-              localStorage.removeItem("token");
-              navigate("/auth");
-            }}
+            onClick={handleLogout}
             className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg"
           >
             Logout
@@ -67,6 +69,7 @@ function HomeComponent() {
               placeholder="Enter Meeting Code"
               value={meetingCode}
               onChange={(e) => setMeetingCode(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleJoinVideoCall()}
               className="
                 px-4 py-2 
                 border 

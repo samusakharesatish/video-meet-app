@@ -14,15 +14,16 @@ export default function History() {
 
     const { getHistoryOfUser } = useContext(AuthContext);
     const [meetings, setMeetings] = useState([])
+    const [error, setError] = useState("")
     const routeTo = useNavigate();
 
     useEffect(() => {
         const fetchHistory = async () => {
             try {
                 const history = await getHistoryOfUser();
-                setMeetings(history);
-            } catch {
-                // IMPLEMENT SNACKBAR
+                setMeetings(Array.isArray(history) ? history : []);
+            } catch (err) {
+                setError(err?.response?.data?.message || "Failed to load meeting history");
             }
         }
 
@@ -31,6 +32,7 @@ export default function History() {
 
     let formatDate = (dateString) => {
         const date = new Date(dateString);
+        if (isNaN(date.getTime())) return "Invalid date";
         const day = date.getDate().toString().padStart(2, "0");
         const month = (date.getMonth() + 1).toString().padStart(2, "0")
         const year = date.getFullYear();
@@ -50,6 +52,11 @@ export default function History() {
             </IconButton>
 
             {/* 🔥 MEETINGS LIST */}
+            {error && (
+                <Typography className="text-center mt-4 text-red-500">
+                    {error}
+                </Typography>
+            )}
             <div className="space-y-4 mt-4">
                 {
                     meetings.length !== 0 ? meetings.map((e, i) => {

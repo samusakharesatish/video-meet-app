@@ -4,12 +4,29 @@ import bcrypt, { hash } from "bcrypt"
 
 import crypto from "crypto"
 import { Meeting } from "../models/meeting.model.js";
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const findUserByToken = async (token) => {
+    const user = await User.findOne({ "tokens.token": token });
+    if (!user) return null;
+
+    const now = Date.now();
+    const entry = user.tokens.find((t) => t.token === token);
+    if (!entry || now - new Date(entry.createdAt).getTime() > TOKEN_TTL_MS) {
+        user.tokens = user.tokens.filter((t) => t.token !== token);
+        await user.save();
+        return null;
+    }
+
+    return user;
+};
+
 const login = async (req, res) => {
 
     const { username, password } = req.body;
 
     if (!username || !password) {
-        return res.status(400).json({ message: "Please Provide" })
+        return res.status(httpStatus.BAD_REQUEST).json({ message: "Please provide username and password" })
     }
 
     try {
@@ -23,8 +40,12 @@ const login = async (req, res) => {
 
         if (isPasswordCorrect) {
             let token = crypto.randomBytes(20).toString("hex");
+            const cutoff = Date.now() - TOKEN_TTL_MS;
 
-            user.token = token;
+            user.tokens = user.tokens.filter(
+                (t) => new Date(t.createdAt).getTime() > cutoff
+            );
+            user.tokens.push({ token });
             await user.save();
             return res.status(httpStatus.OK).json({ token: token })
         } else {
@@ -40,11 +61,14 @@ const login = async (req, res) => {
 const register = async (req, res) => {
     const { name, username, password } = req.body;
 
+    if (!name || !username || !password) {
+        return res.status(httpStatus.BAD_REQUEST).json({ message: "Please provide name, username, and password" });
+    }
 
     try {
         const existingUser = await User.findOne({ username });
         if (existingUser) {
-            return res.status(httpStatus.FOUND).json({ message: "User already exists" });
+            return res.status(httpStatus.CONFLICT).json({ message: "User already exists" });
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -60,7 +84,7 @@ const register = async (req, res) => {
         res.status(httpStatus.CREATED).json({ message: "User Registered" })
 
     } catch (e) {
-        res.json({ message: `Something went wrong ${e}` })
+        res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: `Something went wrong ${e}` })
     }
 
 }
@@ -69,20 +93,34 @@ const register = async (req, res) => {
 const getUserHistory = async (req, res) => {
     const { token } = req.query;
 
+    if (!token) {
+        return res.status(httpStatus.UNAUTHORIZED).json({ message: "Token is required" });
+    }
+
     try {
-        const user = await User.findOne({ token: token });
+        const user = await findUserByToken(token);
+        if (!user) {
+            return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid or expired token" });
+        }
         const meetings = await Meeting.find({ user_id: user.username })
         res.json(meetings)
     } catch (e) {
-        res.json({ message: `Something went wrong ${e}` })
+        res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: `Something went wrong ${e}` })
     }
 }
 
 const addToHistory = async (req, res) => {
     const { token, meeting_code } = req.body;
 
+    if (!token || !meeting_code) {
+        return res.status(httpStatus.BAD_REQUEST).json({ message: "Token and meeting code are required" });
+    }
+
     try {
-        const user = await User.findOne({ token: token });
+        const user = await findUserByToken(token);
+        if (!user) {
+            return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid or expired token" });
+        }
 
         const newMeeting = new Meeting({
             user_id: user.username,
@@ -93,9 +131,27 @@ const addToHistory = async (req, res) => {
 
         res.status(httpStatus.CREATED).json({ message: "Added code to history" })
     } catch (e) {
-        res.json({ message: `Something went wrong ${e}` })
+        res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: `Something went wrong ${e}` })
     }
 }
 
 
-export { login, register, getUserHistory, addToHistory }
+const logout = async (req, res) => {
+    const { token } = req.body;
+
+    if (!token) {
+        return res.status(httpStatus.BAD_REQUEST).json({ message: "Token is required" });
+    }
+
+    try {
+        await User.updateOne(
+            { "tokens.token": token },
+            { $pull: { tokens: { token } } }
+        );
+        return res.status(httpStatus.OK).json({ message: "Logged out" });
+    } catch (e) {
+        return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: `Something went wrong ${e}` });
+    }
+};
+
+export { login, register, logout, getUserHistory, addToHistory }

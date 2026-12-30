@@ -1,21 +1,51 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import io from "socket.io-client";
 import server from "../environment";
 
 const server_url = server;
 
-const peerConfigConnections = {
-  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-};
+const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
 
-var connections = {};
+if (import.meta.env.VITE_TURN_URL) {
+  iceServers.push({
+    urls: import.meta.env.VITE_TURN_URL,
+    username: import.meta.env.VITE_TURN_USERNAME || "",
+    credential: import.meta.env.VITE_TURN_CREDENTIAL || "",
+  });
+}
+
+const peerConfigConnections = { iceServers };
+
+function RemoteVideo({ stream }) {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (videoRef.current && stream) {
+      videoRef.current.srcObject = stream;
+    }
+  }, [stream]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      className="w-full bg-black rounded"
+    />
+  );
+}
 
 export default function VideoMeet() {
+  const { url: roomId } = useParams();
+  const navigate = useNavigate();
   const socketRef = useRef();
   const socketIdRef = useRef();
+  const connectionsRef = useRef({});
 
   const localVideoRef = useRef();
   const previewVideoRef = useRef();
+  const screenStreamRef = useRef(null);
 
   const [username, setUsername] = useState("");
   const [askUsername, setAskUsername] = useState(true);
@@ -63,7 +93,7 @@ export default function VideoMeet() {
     socketRef.current.on("signal", gotMessageFromServer);
 
     socketRef.current.on("connect", () => {
-      socketRef.current.emit("join-call", window.location.href);
+      socketRef.current.emit("join-call", roomId);
       socketIdRef.current = socketRef.current.id;
 
       socketRef.current.on("chat-message", (data, sender) => {
@@ -71,10 +101,15 @@ export default function VideoMeet() {
       });
 
       socketRef.current.on("user-left", (id) => {
+        if (connectionsRef.current[id]) {
+          connectionsRef.current[id].close();
+          delete connectionsRef.current[id];
+        }
         setVideos((videos) => videos.filter((v) => v.socketId !== id));
       });
 
       socketRef.current.on("user-joined", (id, clients) => {
+        const connections = connectionsRef.current;
         clients.forEach((socketListId) => {
           if (connections[socketListId]) return;
 
@@ -133,88 +168,139 @@ export default function VideoMeet() {
     });
   };
 
+  const stopMediaTracks = () => {
+    window.localStream?.getTracks().forEach((track) => track.stop());
+    window.localStream = null;
+  };
+
+  const closeAllConnections = () => {
+    Object.values(connectionsRef.current).forEach((pc) => pc?.close());
+    connectionsRef.current = {};
+  };
+
   useEffect(() => {
     return () => {
       socketRef.current?.disconnect();
-      connections = {};
+      closeAllConnections();
+      stopMediaTracks();
     };
   }, []);
 
   const gotMessageFromServer = (fromId, message) => {
+    const connections = connectionsRef.current;
+    if (fromId === socketIdRef.current || !connections[fromId]) return;
+
     let signal = JSON.parse(message);
 
-    if (fromId !== socketIdRef.current) {
-      if (signal.sdp) {
-        connections[fromId]
-          ?.setRemoteDescription(new RTCSessionDescription(signal.sdp))
-          .then(() => {
-            if (signal.sdp.type === "offer") {
-              connections[fromId].createAnswer().then((description) => {
-                connections[fromId]
-                  .setLocalDescription(description)
-                  .then(() => {
-                    socketRef.current.emit(
-                      "signal",
-                      fromId,
-                      JSON.stringify({
-                        sdp: connections[fromId].localDescription,
-                      })
-                    );
-                  });
-              });
-            }
-          });
-      }
+    if (signal.sdp) {
+      connections[fromId]
+        .setRemoteDescription(new RTCSessionDescription(signal.sdp))
+        .then(() => {
+          if (signal.sdp.type === "offer") {
+            return connections[fromId].createAnswer().then((description) =>
+              connections[fromId].setLocalDescription(description).then(() => {
+                socketRef.current.emit(
+                  "signal",
+                  fromId,
+                  JSON.stringify({
+                    sdp: connections[fromId].localDescription,
+                  })
+                );
+              })
+            );
+          }
+        })
+        .catch((err) => console.error("SDP signaling error:", err));
+    }
 
-      if (signal.ice) {
-        connections[fromId]?.addIceCandidate(
-          new RTCIceCandidate(signal.ice)
-        );
-      }
+    if (signal.ice && connections[fromId].remoteDescription) {
+      connections[fromId]
+        .addIceCandidate(new RTCIceCandidate(signal.ice))
+        .catch((err) => console.error("ICE candidate error:", err));
     }
   };
 
   const handleVideo = () => {
-    window.localStream.getVideoTracks()[0].enabled = !video;
+    const videoTrack = window.localStream?.getVideoTracks()?.[0];
+    if (videoTrack) {
+      videoTrack.enabled = !video;
+    }
     setVideo(!video);
   };
 
   const handleAudio = () => {
-    window.localStream.getAudioTracks()[0].enabled = !audio;
+    const audioTrack = window.localStream?.getAudioTracks()?.[0];
+    if (audioTrack) {
+      audioTrack.enabled = !audio;
+    }
     setAudio(!audio);
+  };
+
+  const stopScreenShare = () => {
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current = null;
+    const cameraTrack = window.localStream?.getVideoTracks()?.[0];
+    if (cameraTrack) {
+      for (let id in connectionsRef.current) {
+        let sender = connectionsRef.current[id]
+          .getSenders()
+          .find((s) => s.track?.kind === "video");
+        sender?.replaceTrack(cameraTrack);
+      }
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = window.localStream;
+      }
+    }
+    setScreen(false);
   };
 
   const handleScreen = async () => {
     if (!screen) {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-      });
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+        });
+        screenStreamRef.current = stream;
+        let screenTrack = stream.getTracks()[0];
 
-      let screenTrack = stream.getTracks()[0];
+        for (let id in connectionsRef.current) {
+          let sender = connectionsRef.current[id]
+            .getSenders()
+            .find((s) => s.track?.kind === "video");
 
-      for (let id in connections) {
-        let sender = connections[id]
-          .getSenders()
-          .find((s) => s.track.kind === "video");
+          sender?.replaceTrack(screenTrack);
+        }
 
-        sender?.replaceTrack(screenTrack);
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = stream;
+        }
+
+        screenTrack.onended = stopScreenShare;
+        setScreen(true);
+      } catch (err) {
+        console.error("Screen share error:", err);
       }
-
-      screenTrack.onended = () => setScreen(false);
-      setScreen(true);
+    } else {
+      stopScreenShare();
     }
   };
 
   const handleEndCall = () => {
-    window.location.href = "/";
+    socketRef.current?.disconnect();
+    closeAllConnections();
+    stopMediaTracks();
+    navigate("/");
   };
 
   const sendMessage = () => {
-    socketRef.current.emit("chat-message", message, username);
+    if (!message.trim()) return;
+    socketRef.current.emit("chat-message", message.trim(), username);
     setMessage("");
   };
 
   const connect = () => {
+    if (!username.trim()) return;
+    setUsername(username.trim());
     setAskUsername(false);
     connectToSocketServer();
   };
@@ -281,15 +367,7 @@ export default function VideoMeet() {
           />
 
           {videos.map((v) => (
-            <video
-              key={v.socketId}
-              autoPlay
-              playsInline
-              ref={(ref) => {
-                if (ref && v.stream) ref.srcObject = v.stream;
-              }}
-              className="w-full bg-black rounded"
-            />
+            <RemoteVideo key={v.socketId} stream={v.stream} />
           ))}
         </div>
 
@@ -319,6 +397,7 @@ export default function VideoMeet() {
               className="flex-1 px-3 py-2 rounded bg-gray-700"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && sendMessage()}
             />
             <button onClick={sendMessage} className="bg-red-500 px-4 rounded">
               Send
