@@ -179,7 +179,10 @@ export default function VideoMeet() {
   };
 
   const handleVideo = () => {
-    window.localStream.getVideoTracks()[0].enabled = !video;
+    const videoTrack = window.localStream?.getVideoTracks()?.[0];
+    if (videoTrack) {
+      videoTrack.enabled = !video;
+    }
     setVideo(!video);
   };
 
