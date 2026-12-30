@@ -52,23 +52,28 @@ export const AuthProvider = ({ children }) => {
     }
 
     const getHistoryOfUser = async () => {
+        const token = localStorage.getItem("token");
+        if (!token) {
+            throw new Error("Authentication token not found");
+        }
         try {
             let request = await client.get("/get_all_activity", {
-                params: {
-                    token: localStorage.getItem("token")
-                }
+                params: { token }
             });
             return request.data
-        } catch
-         (err) {
+        } catch (err) {
             throw err;
         }
     }
 
     const addToUserHistory = async (meetingCode) => {
+        const token = localStorage.getItem("token");
+        if (!token) {
+            throw new Error("Authentication token not found");
+        }
         try {
             let request = await client.post("/add_to_activity", {
-                token: localStorage.getItem("token"),
+                token,
                 meeting_code: meetingCode
             });
             return request
