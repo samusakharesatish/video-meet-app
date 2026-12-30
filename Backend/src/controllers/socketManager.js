@@ -98,6 +98,7 @@ export const connectToSocket = (server) => {
           // Delete room if empty
           if (connections[key].length === 0) {
             delete connections[key];
+            delete messages[key];
           }
           break;
         }
