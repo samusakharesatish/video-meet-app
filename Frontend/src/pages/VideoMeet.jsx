@@ -9,6 +9,25 @@ const peerConfigConnections = {
   iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
 };
 
+function RemoteVideo({ stream }) {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    if (videoRef.current && stream) {
+      videoRef.current.srcObject = stream;
+    }
+  }, [stream]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      className="w-full bg-black rounded"
+    />
+  );
+}
+
 export default function VideoMeet() {
   const { url: roomId } = useParams();
   const navigate = useNavigate();
@@ -340,15 +359,7 @@ export default function VideoMeet() {
           />
 
           {videos.map((v) => (
-            <video
-              key={v.socketId}
-              autoPlay
-              playsInline
-              ref={(ref) => {
-                if (ref && v.stream) ref.srcObject = v.stream;
-              }}
-              className="w-full bg-black rounded"
-            />
+            <RemoteVideo key={v.socketId} stream={v.stream} />
           ))}
         </div>
 
