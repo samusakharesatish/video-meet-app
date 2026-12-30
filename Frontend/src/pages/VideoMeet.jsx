@@ -145,10 +145,15 @@ export default function VideoMeet() {
     window.localStream = null;
   };
 
+  const closeAllConnections = () => {
+    Object.values(connectionsRef.current).forEach((pc) => pc?.close());
+    connectionsRef.current = {};
+  };
+
   useEffect(() => {
     return () => {
       socketRef.current?.disconnect();
-      connectionsRef.current = {};
+      closeAllConnections();
       stopMediaTracks();
     };
   }, []);
@@ -226,6 +231,8 @@ export default function VideoMeet() {
   };
 
   const handleEndCall = () => {
+    socketRef.current?.disconnect();
+    closeAllConnections();
     stopMediaTracks();
     window.location.href = "/";
   };
