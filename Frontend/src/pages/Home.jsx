@@ -10,13 +10,14 @@ function HomeComponent() {
   const { addToUserHistory } = useContext(AuthContext);
 
   const handleJoinVideoCall = async () => {
-    if (!meetingCode.trim()) return;
+    const trimmedCode = meetingCode.trim();
+    if (!trimmedCode) return;
     try {
-      await addToUserHistory(meetingCode);
+      await addToUserHistory(trimmedCode);
     } catch (err) {
       console.error("Failed to save meeting history:", err);
     }
-    navigate(`/${meetingCode}`);
+    navigate(`/${trimmedCode}`);
   };
 
   return (
