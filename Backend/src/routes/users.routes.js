@@ -2,8 +2,9 @@ import { Router } from 'express';
 import { 
   login, 
   register, 
-  addToHistory,        // ✅ FIXED NAME
-  getUserHistory       // ✅ FIXED NAME
+  logout,
+  addToHistory,
+  getUserHistory
 } from '../controllers/user.controller.js';
 
 const router = Router();
@@ -11,6 +12,7 @@ const router = Router();
 // ================= AUTH =================
 router.route("/login").post(login);
 router.route("/register").post(register);
+router.route("/logout").post(logout);
 
 // ================= HISTORY =================
 router.route("/add_to_activity").post(addToHistory);     // ✅ FIXED
