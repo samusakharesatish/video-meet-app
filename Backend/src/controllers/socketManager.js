@@ -87,13 +87,13 @@ export const connectToSocket = (server) => {
         if (index !== -1) {
           key = k;
 
+          // Remove user
+          connections[key].splice(index, 1);
+
           // Notify others
           for (let j = 0; j < connections[key].length; j++) {
             io.to(connections[key][j]).emit("user-left", socket.id);
           }
-
-          // Remove user
-          connections[key].splice(index, 1);
 
           // Delete room if empty
           if (connections[key].length === 0) {
