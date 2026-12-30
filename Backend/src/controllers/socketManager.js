@@ -83,26 +83,23 @@ export const connectToSocket = (server) => {
       let key;
 
       for (const [k, v] of Object.entries(connections)) {
-        for (let i = 0; i < v.length; i++) {
-          if (v[i] === socket.id) {
-            key = k;
+        const index = v.indexOf(socket.id);
+        if (index !== -1) {
+          key = k;
 
-            // Notify others
-            for (let j = 0; j < connections[key].length; j++) {
-              io.to(connections[key][j]).emit("user-left", socket.id);
-            }
-
-            // Remove user
-            const index = connections[key].indexOf(socket.id);
-            if (index !== -1) {
-              connections[key].splice(index, 1);
-            }
-
-            // Delete room if empty
-            if (connections[key].length === 0) {
-              delete connections[key];
-            }
+          // Notify others
+          for (let j = 0; j < connections[key].length; j++) {
+            io.to(connections[key][j]).emit("user-left", socket.id);
           }
+
+          // Remove user
+          connections[key].splice(index, 1);
+
+          // Delete room if empty
+          if (connections[key].length === 0) {
+            delete connections[key];
+          }
+          break;
         }
       }
 
