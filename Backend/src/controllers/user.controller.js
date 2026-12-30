@@ -4,6 +4,23 @@ import bcrypt, { hash } from "bcrypt"
 
 import crypto from "crypto"
 import { Meeting } from "../models/meeting.model.js";
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const findUserByToken = async (token) => {
+    const user = await User.findOne({ "tokens.token": token });
+    if (!user) return null;
+
+    const now = Date.now();
+    const entry = user.tokens.find((t) => t.token === token);
+    if (!entry || now - new Date(entry.createdAt).getTime() > TOKEN_TTL_MS) {
+        user.tokens = user.tokens.filter((t) => t.token !== token);
+        await user.save();
+        return null;
+    }
+
+    return user;
+};
+
 const login = async (req, res) => {
 
     const { username, password } = req.body;
@@ -23,8 +40,12 @@ const login = async (req, res) => {
 
         if (isPasswordCorrect) {
             let token = crypto.randomBytes(20).toString("hex");
+            const cutoff = Date.now() - TOKEN_TTL_MS;
 
-            user.token = token;
+            user.tokens = user.tokens.filter(
+                (t) => new Date(t.createdAt).getTime() > cutoff
+            );
+            user.tokens.push({ token });
             await user.save();
             return res.status(httpStatus.OK).json({ token: token })
         } else {
@@ -77,7 +98,7 @@ const getUserHistory = async (req, res) => {
     }
 
     try {
-        const user = await User.findOne({ token: token });
+        const user = await findUserByToken(token);
         if (!user) {
             return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid or expired token" });
         }
@@ -96,7 +117,7 @@ const addToHistory = async (req, res) => {
     }
 
     try {
-        const user = await User.findOne({ token: token });
+        const user = await findUserByToken(token);
         if (!user) {
             return res.status(httpStatus.UNAUTHORIZED).json({ message: "Invalid or expired token" });
         }
@@ -115,4 +136,22 @@ const addToHistory = async (req, res) => {
 }
 
 
-export { login, register, getUserHistory, addToHistory }
+const logout = async (req, res) => {
+    const { token } = req.body;
+
+    if (!token) {
+        return res.status(httpStatus.BAD_REQUEST).json({ message: "Token is required" });
+    }
+
+    try {
+        await User.updateOne(
+            { "tokens.token": token },
+            { $pull: { tokens: { token } } }
+        );
+        return res.status(httpStatus.OK).json({ message: "Logged out" });
+    } catch (e) {
+        return res.status(httpStatus.INTERNAL_SERVER_ERROR).json({ message: `Something went wrong ${e}` });
+    }
+};
+
+export { login, register, logout, getUserHistory, addToHistory }
