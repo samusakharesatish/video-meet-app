@@ -22,12 +22,17 @@ app.use(express.urlencoded({limit: "40kb", extended: true}));
 app.use("/api/v1/users", userRoutes);
 
 const start = async () => {
-    const mongoUri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/videomeet";
-    const connectionDb = await mongoose.connect(mongoUri);
-    console.log(`MONGO Connected to DB Host ${connectionDb.connection.host}`)
-    server.listen(app.get("port"), () => {
-        console.log(`listening on port ${app.get("port")}`);
-    });
+    try {
+        const mongoUri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/videomeet";
+        const connectionDb = await mongoose.connect(mongoUri);
+        console.log(`MONGO Connected to DB Host ${connectionDb.connection.host}`);
+        server.listen(app.get("port"), () => {
+            console.log(`listening on port ${app.get("port")}`);
+        });
+    } catch (err) {
+        console.error("Failed to start server:", err);
+        process.exit(1);
+    }
 }
 
 start();
