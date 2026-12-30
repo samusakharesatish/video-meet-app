@@ -14,6 +14,7 @@ export default function History() {
 
     const { getHistoryOfUser } = useContext(AuthContext);
     const [meetings, setMeetings] = useState([])
+    const [error, setError] = useState("")
     const routeTo = useNavigate();
 
     useEffect(() => {
@@ -21,8 +22,8 @@ export default function History() {
             try {
                 const history = await getHistoryOfUser();
                 setMeetings(Array.isArray(history) ? history : []);
-            } catch {
-                // IMPLEMENT SNACKBAR
+            } catch (err) {
+                setError(err?.response?.data?.message || "Failed to load meeting history");
             }
         }
 
@@ -50,6 +51,11 @@ export default function History() {
             </IconButton>
 
             {/* 🔥 MEETINGS LIST */}
+            {error && (
+                <Typography className="text-center mt-4 text-red-500">
+                    {error}
+                </Typography>
+            )}
             <div className="space-y-4 mt-4">
                 {
                     meetings.length !== 0 ? meetings.map((e, i) => {
