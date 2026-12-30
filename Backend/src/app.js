@@ -22,7 +22,6 @@ app.use(express.urlencoded({limit: "40kb", extended: true}));
 app.use("/api/v1/users", userRoutes);
 
 const start = async () => {
-    app.set("mongo_user")
     const connectionDb = await mongoose.connect("mongodb+srv://satishsamu26_db_user:videoDbUser@learningcluster.xmlyirn.mongodb.net/")
     console.log(`MONGO Connected to DB Host ${connectionDb.connection.host}`)
     server.listen(app.get("port"), () =>{
