@@ -160,36 +160,34 @@ export default function VideoMeet() {
 
   const gotMessageFromServer = (fromId, message) => {
     const connections = connectionsRef.current;
+    if (fromId === socketIdRef.current || !connections[fromId]) return;
+
     let signal = JSON.parse(message);
 
-    if (fromId !== socketIdRef.current) {
-      if (signal.sdp) {
-        connections[fromId]
-          ?.setRemoteDescription(new RTCSessionDescription(signal.sdp))
-          .then(() => {
-            if (signal.sdp.type === "offer") {
-              connections[fromId].createAnswer().then((description) => {
-                connections[fromId]
-                  .setLocalDescription(description)
-                  .then(() => {
-                    socketRef.current.emit(
-                      "signal",
-                      fromId,
-                      JSON.stringify({
-                        sdp: connections[fromId].localDescription,
-                      })
-                    );
-                  });
-              });
-            }
-          });
-      }
+    if (signal.sdp) {
+      connections[fromId]
+        .setRemoteDescription(new RTCSessionDescription(signal.sdp))
+        .then(() => {
+          if (signal.sdp.type === "offer") {
+            connections[fromId].createAnswer().then((description) => {
+              connections[fromId]
+                .setLocalDescription(description)
+                .then(() => {
+                  socketRef.current.emit(
+                    "signal",
+                    fromId,
+                    JSON.stringify({
+                      sdp: connections[fromId].localDescription,
+                    })
+                  );
+                });
+            });
+          }
+        });
+    }
 
-      if (signal.ice) {
-        connections[fromId]?.addIceCandidate(
-          new RTCIceCandidate(signal.ice)
-        );
-      }
+    if (signal.ice) {
+      connections[fromId].addIceCandidate(new RTCIceCandidate(signal.ice));
     }
   };
 
