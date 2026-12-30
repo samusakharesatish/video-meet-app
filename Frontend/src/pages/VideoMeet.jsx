@@ -136,10 +136,16 @@ export default function VideoMeet() {
     });
   };
 
+  const stopMediaTracks = () => {
+    window.localStream?.getTracks().forEach((track) => track.stop());
+    window.localStream = null;
+  };
+
   useEffect(() => {
     return () => {
       socketRef.current?.disconnect();
       connectionsRef.current = {};
+      stopMediaTracks();
     };
   }, []);
 
@@ -216,6 +222,7 @@ export default function VideoMeet() {
   };
 
   const handleEndCall = () => {
+    stopMediaTracks();
     window.location.href = "/";
   };
 
