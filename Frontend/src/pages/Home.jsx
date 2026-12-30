@@ -72,6 +72,7 @@ function HomeComponent() {
               placeholder="Enter Meeting Code"
               value={meetingCode}
               onChange={(e) => setMeetingCode(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleJoinVideoCall()}
               className="
                 px-4 py-2 
                 border 
