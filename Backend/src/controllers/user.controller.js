@@ -40,6 +40,9 @@ const login = async (req, res) => {
 const register = async (req, res) => {
     const { name, username, password } = req.body;
 
+    if (!name || !username || !password) {
+        return res.status(httpStatus.BAD_REQUEST).json({ message: "Please provide name, username, and password" });
+    }
 
     try {
         const existingUser = await User.findOne({ username });
