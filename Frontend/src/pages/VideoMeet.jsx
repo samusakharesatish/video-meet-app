@@ -271,6 +271,8 @@ export default function VideoMeet() {
   };
 
   const connect = () => {
+    if (!username.trim()) return;
+    setUsername(username.trim());
     setAskUsername(false);
     connectToSocketServer();
   };
