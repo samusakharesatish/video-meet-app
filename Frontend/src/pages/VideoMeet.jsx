@@ -5,9 +5,17 @@ import server from "../environment";
 
 const server_url = server;
 
-const peerConfigConnections = {
-  iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-};
+const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+
+if (import.meta.env.VITE_TURN_URL) {
+  iceServers.push({
+    urls: import.meta.env.VITE_TURN_URL,
+    username: import.meta.env.VITE_TURN_USERNAME || "",
+    credential: import.meta.env.VITE_TURN_CREDENTIAL || "",
+  });
+}
+
+const peerConfigConnections = { iceServers };
 
 function RemoteVideo({ stream }) {
   const videoRef = useRef(null);
