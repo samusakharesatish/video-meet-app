@@ -187,7 +187,10 @@ export default function VideoMeet() {
   };
 
   const handleAudio = () => {
-    window.localStream.getAudioTracks()[0].enabled = !audio;
+    const audioTrack = window.localStream?.getAudioTracks()?.[0];
+    if (audioTrack) {
+      audioTrack.enabled = !audio;
+    }
     setAudio(!audio);
   };
 
