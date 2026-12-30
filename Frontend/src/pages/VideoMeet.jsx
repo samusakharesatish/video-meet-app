@@ -18,6 +18,7 @@ export default function VideoMeet() {
 
   const localVideoRef = useRef();
   const previewVideoRef = useRef();
+  const screenStreamRef = useRef(null);
 
   const [username, setUsername] = useState("");
   const [askUsername, setAskUsername] = useState(true);
@@ -208,24 +209,52 @@ export default function VideoMeet() {
     setAudio(!audio);
   };
 
-  const handleScreen = async () => {
-    if (!screen) {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-      });
-
-      let screenTrack = stream.getTracks()[0];
-
+  const stopScreenShare = () => {
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current = null;
+    const cameraTrack = window.localStream?.getVideoTracks()?.[0];
+    if (cameraTrack) {
       for (let id in connectionsRef.current) {
         let sender = connectionsRef.current[id]
           .getSenders()
           .find((s) => s.track?.kind === "video");
-
-        sender?.replaceTrack(screenTrack);
+        sender?.replaceTrack(cameraTrack);
       }
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = window.localStream;
+      }
+    }
+    setScreen(false);
+  };
 
-      screenTrack.onended = () => setScreen(false);
-      setScreen(true);
+  const handleScreen = async () => {
+    if (!screen) {
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+        });
+        screenStreamRef.current = stream;
+        let screenTrack = stream.getTracks()[0];
+
+        for (let id in connectionsRef.current) {
+          let sender = connectionsRef.current[id]
+            .getSenders()
+            .find((s) => s.track?.kind === "video");
+
+          sender?.replaceTrack(screenTrack);
+        }
+
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = stream;
+        }
+
+        screenTrack.onended = stopScreenShare;
+        setScreen(true);
+      } catch (err) {
+        console.error("Screen share error:", err);
+      }
+    } else {
+      stopScreenShare();
     }
   };
 
