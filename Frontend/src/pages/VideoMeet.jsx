@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import io from "socket.io-client";
 import server from "../environment";
 
@@ -11,6 +12,8 @@ const peerConfigConnections = {
 var connections = {};
 
 export default function VideoMeet() {
+  const { url: roomId } = useParams();
+  const navigate = useNavigate();
   const socketRef = useRef();
   const socketIdRef = useRef();
 
@@ -63,7 +66,7 @@ export default function VideoMeet() {
     socketRef.current.on("signal", gotMessageFromServer);
 
     socketRef.current.on("connect", () => {
-      socketRef.current.emit("join-call", window.location.href);
+      socketRef.current.emit("join-call", roomId);
       socketIdRef.current = socketRef.current.id;
 
       socketRef.current.on("chat-message", (data, sender) => {
