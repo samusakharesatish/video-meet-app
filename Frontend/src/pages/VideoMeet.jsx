@@ -219,7 +219,7 @@ export default function VideoMeet() {
       for (let id in connectionsRef.current) {
         let sender = connectionsRef.current[id]
           .getSenders()
-          .find((s) => s.track.kind === "video");
+          .find((s) => s.track?.kind === "video");
 
         sender?.replaceTrack(screenTrack);
       }
