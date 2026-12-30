@@ -266,7 +266,8 @@ export default function VideoMeet() {
   };
 
   const sendMessage = () => {
-    socketRef.current.emit("chat-message", message, username);
+    if (!message.trim()) return;
+    socketRef.current.emit("chat-message", message.trim(), username);
     setMessage("");
   };
 
@@ -377,6 +378,7 @@ export default function VideoMeet() {
               className="flex-1 px-3 py-2 rounded bg-gray-700"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && sendMessage()}
             />
             <button onClick={sendMessage} className="bg-red-500 px-4 rounded">
               Send
