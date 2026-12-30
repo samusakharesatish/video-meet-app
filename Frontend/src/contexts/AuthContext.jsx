@@ -83,8 +83,22 @@ export const AuthProvider = ({ children }) => {
     }
 
 
+    const handleLogout = async () => {
+        const token = localStorage.getItem("token");
+        try {
+            if (token) {
+                await client.post("/logout", { token });
+            }
+        } catch (err) {
+            console.error("Logout error:", err);
+        } finally {
+            localStorage.removeItem("token");
+            router("/auth");
+        }
+    }
+
     const data = {
-        userData, setUserData, addToUserHistory, getHistoryOfUser, handleRegister, handleLogin
+        userData, setUserData, addToUserHistory, getHistoryOfUser, handleRegister, handleLogin, handleLogout
     }
 
     return (
