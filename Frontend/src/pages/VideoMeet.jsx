@@ -169,25 +169,26 @@ export default function VideoMeet() {
         .setRemoteDescription(new RTCSessionDescription(signal.sdp))
         .then(() => {
           if (signal.sdp.type === "offer") {
-            connections[fromId].createAnswer().then((description) => {
-              connections[fromId]
-                .setLocalDescription(description)
-                .then(() => {
-                  socketRef.current.emit(
-                    "signal",
-                    fromId,
-                    JSON.stringify({
-                      sdp: connections[fromId].localDescription,
-                    })
-                  );
-                });
-            });
+            return connections[fromId].createAnswer().then((description) =>
+              connections[fromId].setLocalDescription(description).then(() => {
+                socketRef.current.emit(
+                  "signal",
+                  fromId,
+                  JSON.stringify({
+                    sdp: connections[fromId].localDescription,
+                  })
+                );
+              })
+            );
           }
-        });
+        })
+        .catch((err) => console.error("SDP signaling error:", err));
     }
 
-    if (signal.ice) {
-      connections[fromId].addIceCandidate(new RTCIceCandidate(signal.ice));
+    if (signal.ice && connections[fromId].remoteDescription) {
+      connections[fromId]
+        .addIceCandidate(new RTCIceCandidate(signal.ice))
+        .catch((err) => console.error("ICE candidate error:", err));
     }
   };
 
