@@ -7,7 +7,7 @@ function HomeComponent() {
   const navigate = useNavigate();
   const [meetingCode, setMeetingCode] = useState("");
 
-  const { addToUserHistory } = useContext(AuthContext);
+  const { addToUserHistory, handleLogout } = useContext(AuthContext);
 
   const handleJoinVideoCall = async () => {
     const trimmedCode = meetingCode.trim();
@@ -43,10 +43,7 @@ function HomeComponent() {
 
           {/* Logout */}
           <button
-            onClick={() => {
-              localStorage.removeItem("token");
-              navigate("/auth");
-            }}
+            onClick={handleLogout}
             className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg"
           >
             Logout
