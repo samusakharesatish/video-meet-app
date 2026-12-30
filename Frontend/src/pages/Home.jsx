@@ -11,7 +11,11 @@ function HomeComponent() {
 
   const handleJoinVideoCall = async () => {
     if (!meetingCode.trim()) return;
-    await addToUserHistory(meetingCode);
+    try {
+      await addToUserHistory(meetingCode);
+    } catch (err) {
+      console.error("Failed to save meeting history:", err);
+    }
     navigate(`/${meetingCode}`);
   };
 
