@@ -48,13 +48,13 @@ export default function Authentication() {
     try {
       // ✅ LOGIN
       if (formSet === 0) {
-        await handleLogin(username, password);
+        await handleLogin(username.trim(), password);
         return;
       }
 
       // ✅ REGISTER (FIX APPLIED HERE 🔥)
       if (formSet === 1) {
-        await handleRegister(name, username, password);
+        await handleRegister(name.trim(), username.trim(), password);
 
         // ✅ Show success message
         setMessage("✅ Registration successful! Please login to continue.");
