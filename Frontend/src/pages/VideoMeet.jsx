@@ -262,7 +262,7 @@ export default function VideoMeet() {
     socketRef.current?.disconnect();
     closeAllConnections();
     stopMediaTracks();
-    window.location.href = "/";
+    navigate("/");
   };
 
   const sendMessage = () => {
